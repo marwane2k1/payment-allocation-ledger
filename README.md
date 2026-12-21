@@ -6,8 +6,13 @@ has already been recorded.
 
 Stack: Python 3.11+, SQLite (built into Python), Flask for the web page, pytest for tests.
 
-Setup, run, test and reset commands are in
-[COMMANDS.md](COMMANDS.md). Diagrams are in [docs/UML.md](docs/UML.md).
+## Documentation
+
+- [docs/DESIGN.md](docs/DESIGN.md): how it works and why, with architecture,
+  data model and sequence diagrams, the two cases (correction and duplicate),
+  what each test proves, and the design decisions. Start here before changing
+  `ledger.py` or `schema.sql`.
+- [COMMANDS.md](COMMANDS.md): setup, run, test and reset commands.
 
 ## Run it
 
