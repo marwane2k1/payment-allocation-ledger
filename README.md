@@ -6,6 +6,9 @@ has already been recorded.
 
 Stack: Python 3.11+, SQLite (built into Python), Flask for the web page, pytest for tests.
 
+Setup, run, test and reset commands are in
+[COMMANDS.md](COMMANDS.md). Diagrams are in [docs/UML.md](docs/UML.md).
+
 ## Run it
 
 ```bash
