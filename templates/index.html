@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { margin-bottom: .25rem; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .25rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #eee; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .total { font-size: 1.2rem; margin-top: 1rem; }
+  .flash { padding: .6rem .8rem; border-radius: 4px; margin: .5rem 0; }
+  .flash.ok { background: #e6f4ea; }
+  .flash.error { background: #fdecea; }
+  .flash.duplicate { background: #fff4e5; border: 1px solid #f0a020; font-weight: 600; }
+  form.inline { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: .85rem; gap: .15rem; }
+  input, select, button { font: inherit; padding: .3rem .4rem; }
+  .transfer { border: 1px solid #ddd; border-radius: 6px; padding: .8rem; margin: 1rem 0; }
+  tr.reversed td { color: #888; text-decoration: line-through; }
+  tr.reversal td { color: #b3261e; }
+  .muted { color: #666; font-size: .85rem; }
+  details { margin-top: .6rem; }
+</style>
+</head>
+<body>
+<h1>Payments</h1>
+<p class="muted">Bank transfers and their allocation to villas.</p>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="flash {{ category }}" role="status">{{ message }}</div>
+{% endfor %}
+
+<h2>Balances</h2>
+<table>
+  <thead><tr><th>Buyer</th><th>Villa</th><th class="num">Price</th><th class="num">Paid</th><th class="num">Outstanding</th></tr></thead>
+  <tbody>
+  {% for b in balances %}
+    <tr data-villa="{{ b.villa }}">
+      <td>{{ b.buyer }}</td><td>{{ b.villa }}</td>
+      <td class="num">{{ b.price_cents|mad }}</td>
+      <td class="num">{{ b.paid_cents|mad }}</td>
+      <td class="num"><strong>{{ b.outstanding_cents|mad }}</strong></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="total">Total received by the company: <strong id="total-received">{{ total_received|mad }}</strong></p>
+
+<h2>Record a bank transfer</h2>
+<form class="inline" method="post" action="{{ url_for('record_payment') }}">
+  <label>Bank reference <input name="reference" required placeholder="TRX-1042"></label>
+  <label>Amount (MAD) <input name="amount" required inputmode="decimal" placeholder="200000"></label>
+  <label>Villa
+    <select name="villa_id" required>
+      {% for b in balances %}<option value="{{ b.villa_id }}">{{ b.villa }} ({{ b.buyer }})</option>{% endfor %}
+    </select>
+  </label>
+  <label>Your name <input name="user" required value="{{ user }}"></label>
+  <button type="submit">Record payment</button>
+</form>
+
+<h2>Transfers and history</h2>
+{% if not transfers %}<p class="muted">No transfers recorded yet.</p>{% endif %}
+{% for t in transfers %}
+  {% set reversed_ids = t.entries | selectattr('reverses_id') | map(attribute='reverses_id') | list %}
+  <div class="transfer">
+    <strong>{{ t.reference }}</strong>: {{ t.amount_cents|mad }}, currently allocated to <strong>{{ t.current_villa }}</strong>
+    <div class="muted">Recorded by {{ t.recorded_by }} at {{ t.recorded_at|ts }} (UTC)</div>
+    <table>
+      <thead><tr><th>#</th><th>Entry</th><th>Villa</th><th class="num">Amount</th><th>By</th><th>When (UTC)</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for e in t.entries %}
+        <tr class="{{ e.kind }}{% if e.id in reversed_ids %} reversed{% endif %}">
+          <td>{{ e.id }}</td>
+          <td>{{ 'Reversal of #' ~ e.reverses_id if e.kind == 'reversal' else 'Allocation' }}</td>
+          <td>{{ e.villa_label }}</td>
+          <td class="num">{{ e.amount_cents|mad }}</td>
+          <td>{{ e.created_by }}</td>
+          <td class="nowrap">{{ e.created_at|ts }}</td>
+          <td>{{ e.reason or '' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <details>
+      <summary>Correct the allocation</summary>
+      <form class="inline" method="post" action="{{ url_for('reallocate', transfer_id=t.id) }}">
+        <label>Move to
+          <select name="villa_id" required>
+            {% for b in balances if b.villa_id != t.current_villa_id %}<option value="{{ b.villa_id }}">{{ b.villa }} ({{ b.buyer }})</option>{% endfor %}
+          </select>
+        </label>
+        <label>Reason <input name="reason" required size="40" placeholder="Transfer was sent by Buyer A"></label>
+        <label>Your name <input name="user" required value="{{ user }}"></label>
+        <button type="submit">Correct allocation</button>
+      </form>
+    </details>
+  </div>
+{% endfor %}
+</body>
+</html>
